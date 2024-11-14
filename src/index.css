@@ -1,0 +1,51 @@
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 240 10% 3.9%;
+    --foreground: 0 0% 98%;
+    --card: 240 10% 3.9%;
+    --card-foreground: 0 0% 98%;
+    --border: 240 3.7% 15.9%;
+    --input: 240 3.7% 15.9%;
+    --ring: 240 4.9% 83.9%;
+  }
+}
+
+body {
+  font-family: 'Space Grotesk', sans-serif;
+  background: linear-gradient(180deg, #87CEEB 0%, #1E90FF 100%);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+@keyframes flyPlane {
+  from {
+    transform: translateX(-100vw);
+  }
+  to {
+    transform: translateX(200vw);
+  }
+}
+
+@keyframes moveCloud {
+  from {
+    transform: translateX(-100px);
+  }
+  to {
+    transform: translateX(calc(100vw + 100px));
+  }
+}
+
+.language-tag {
+  @apply px-4 py-1 rounded-full bg-sky-500/20 text-white border border-sky-500/30 
+         transition-all duration-300 hover:bg-sky-500/30;
+}
+
+.contact-link {
+  @apply flex items-center gap-2 text-gray-300 hover:text-primary transition-colors duration-300;
+}
