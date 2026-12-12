@@ -50,3 +50,19 @@ dl{font-size:clamp(15px,4.35vw,25px);row-gap:.55em}
 #clock{font-size:3.4vw}
 h1{font-size:5vw;max-width:76%}
 }
+#map{position:relative;isolation:isolate;overflow:hidden;height:40vh;color:#fff;background:#28343f;border-radius:10px}
+aside:has(#map:not([hidden])) #icon{display:none}
+#map.large{position:fixed;inset:0;height:100dvh;z-index:4;border-radius:0}
+#map img,#map span.plane,#station,#closeMap,#credit{position:absolute}
+#map .base{filter:grayscale(.85) invert(1) hue-rotate(180deg) brightness(1.25)}
+#map .radar{inset:0;width:100%;height:100%;opacity:.75}
+#credit{bottom:0;right:0;background:#101821dc;font:12px/1.6 Arial;padding:2px 6px}
+#credit a{display:inline;font:inherit;text-decoration:underline;padding:0;background:none;color:white}
+#closeMap{right:10px;top:10px;font-size:22px;background:#101821cc;padding:4px 11px}
+#station,.plane{font:bold 11px monospace;white-space:pre;text-align:center;text-shadow:1px 1px 2px black,-1px -1px 2px black;transform:translate(-50%,-10px)}
+#station{left:50%;top:50%;color:#72ffe3;font-size:14px;pointer-events:none}
+.plane b{display:block;color:#ffdc79;font:22px/20px Arial}
+.plane:hover{z-index:2;background:#132032dd}
+#map:not(.large) .plane{font-size:0}
+.compact:has(.large) aside{display:block}
+@media(max-width:780px){#map{margin-top:18px}}

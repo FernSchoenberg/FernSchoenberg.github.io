@@ -93,6 +93,7 @@ async function loadAirport(code,quiet=false){
   if(!quiet)input.value=code;
   el('notice').textContent='';
   render();
+  document.dispatchEvent(new Event("stationchange"));
  }catch(error){
   if(token!==sequence)return;
   el('notice').textContent='No observation available for '+code+'. '+(current?'Still showing '+current.code+'. ':'')+'Check the U.S. station code or try again.';
@@ -127,6 +128,6 @@ async function start(){
  input.value=code;
  loadAirport(code);
 }
-start();
+document.addEventListener("DOMContentLoaded",start);
 setInterval(()=>tick(),1000);
 setInterval(()=>{if(!pending&&!document.hidden)loadAirport(current?.code||input.value||'KJFK',true);},120000);
