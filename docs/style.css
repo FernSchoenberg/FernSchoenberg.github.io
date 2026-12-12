@@ -63,6 +63,9 @@ aside:has(#map:not([hidden])) #icon{display:none}
 #station{left:50%;top:50%;color:#72ffe3;font-size:14px;pointer-events:none}
 .plane b{display:block;color:#ffdc79;font:22px/20px Arial}
 .plane:hover{z-index:2;background:#132032dd}
-#map:not(.large) .plane{font-size:0}
+#map .plane{width:22px;height:20px}
+.identity{display:none;position:absolute;line-height:13px;padding:2px 0;background:#10182188;border-radius:4px;pointer-events:none}
+.identity.placed{display:block}
+.plane:hover .identity:not(.placed){display:block;background:#101821ee;left:50%;transform:translateX(-50%);padding:3px 5px}
 .compact:has(.large) aside{display:block}
 @media(max-width:780px){#map{margin-top:18px}}

@@ -42,11 +42,16 @@ async function traffic(){
    tag.style.left=px-x+'px';tag.style.top=py-y+'px';
    icon.textContent='✈︎';
    icon.style.transform='rotate('+((Number(ac.track)||0)-90)+'deg)';
-   tag.title=[ac.flight?.trim(),ac.r,ac.t,ac.alt_baro+' ft'].filter(Boolean).join(' · ');
    const flight=ac.flight?.trim();
-   tag.append(icon,flight||ac.r||ac.hex||'', '\n',[flight&&ac.r,ac.t].filter(Boolean).join(' '));
+   const registration=ac.r!==flight?ac.r:'';
+   tag.title=[flight,registration,ac.t,ac.alt_baro+' ft'].filter(Boolean).join(' · ');
+   const label=document.createElement('span');
+   label.className='identity';
+   label.textContent=[flight||ac.r||ac.hex,[flight&&registration,ac.t].filter(Boolean).join(' ')].filter(Boolean).join('\n');
+   tag.append(icon,label);
    markers.push(tag);
   }
+  if(mapBox.classList.contains('large'))placeLabels(markers,w,h);
   el('traffic').replaceChildren(...markers);
   el('trafficState').textContent=markers.length+' airborne ≤15,000 ft';
  }catch(error){
@@ -54,6 +59,27 @@ async function traffic(){
   el('traffic').replaceChildren();
   el('trafficState').textContent='Traffic unavailable · '+(error.message.startsWith('HTTP')||error.message==='Stale feed'?error.message:'connection failed');
  }
+}
+// Reserve each aircraft symbol before placing any labels. Crowded labels appear on hover.
+function placeLabels(markers,w,h){
+ const boxes=[[w/2-24,h/2-13,48,37],[w-60,0,60,60],[0,h-34,w,34]];
+ const positions=markers.map(tag=>[parseFloat(tag.style.left),parseFloat(tag.style.top)]);
+ for(const [x,y] of positions)boxes.push([x-11,y-11,22,22]);
+ markers.forEach((tag,i)=>{
+  const [x,y]=positions[i],label=tag.lastElementChild;
+  const width=8+7*Math.max(...label.textContent.split('\n').map(line=>line.length));
+  for(const [dx,dy] of [[-width/2,12],[-width/2,-42],[13,-15],[-width-13,-15]]){
+   const l=x+dx,t=y+dy;
+   if(l<0||t<0||l+width>w||t+30>h)continue;
+   if(boxes.some(([a,b,c,d])=>l<a+c&&l+width>a&&t<b+d&&t+30>b))continue;
+   boxes.push([l,t,width,30]);
+   label.style.left=dx+11+'px';
+   label.style.top=dy+10+'px';
+   label.style.width=width+'px';
+   label.classList.add('placed');
+   return;
+  }
+ });
 }
 function drawMap(){
  if(mapBox.hidden||!current)return;
