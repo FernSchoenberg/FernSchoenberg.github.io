@@ -22,30 +22,19 @@ async function traffic(){
  const {x,y,w,h,size}=view;
  try{
   const location=lat.toFixed(4)+'/'+lon.toFixed(4);
-  const sources=[
-   ['adsb.lol','https://api.adsb.lol/v2/point/'+location+'/45'],
-   ['adsb.fi','https://opendata.adsb.fi/api/v3/lat/'+lat.toFixed(4)+'/lon/'+lon.toFixed(4)+'/dist/45']
-  ];
-  let data;
-  for(const [provider,url] of sources){
-   if(id!==requestId)return;
-   try{
-    const response=await fetch(url,{signal:AbortSignal.timeout(5500)});
-    if(!response.ok)continue;
-    const payload=await response.json();
-    if(!Array.isArray(payload.ac??payload.aircraft))continue;
-    if(id!==requestId)return;
-    data=payload;
-    el('provider').textContent=provider;
-    el('provider').href='https://'+provider+'/';
-    break;
-   }catch{ /* Try the other public feed. */ }
-  }
-  if(!data)throw Error('No traffic data');
+  // Only public airport coordinates go to the relay, never credentials or device location.
+  const url='https://proxy.cors.dev/https://api.adsb.lol/v2/point/'+location+'/45';
+  const response=await fetch(url,{signal:AbortSignal.timeout(9500),credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});
+  if(!response.ok)throw Error('HTTP '+response.status);
+  const data=await response.json();
   if(id!==requestId)return;
+  if(!Array.isArray(data.ac??data.aircraft))throw Error('Invalid feed');
+  const timestamp=Number(data.now);
+  const age=Date.now()/1000-(timestamp>1e12?timestamp/1000:timestamp);
+  if(!Number.isFinite(age)||age>35||age< -60)throw Error('Stale feed');
   const markers=[];
   for(const ac of data.ac??data.aircraft){
-   if(!Number.isFinite(ac.lat)||!Number.isFinite(ac.lon)||!Number.isFinite(ac.alt_baro)||ac.alt_baro>15000||ac.seen_pos>35)continue;
+   if(!Number.isFinite(ac.lat)||!Number.isFinite(ac.lon)||!Number.isFinite(ac.alt_baro)||ac.alt_baro>15000||Number(ac.seen_pos??ac.seen??0)+Math.max(0,age)>35)continue;
    const [px,py]=point(ac.lat,ac.lon,size);
    if(px<x||px>x+w||py<y||py>y+h)continue;
    const tag=document.createElement('span'),icon=document.createElement('b');
@@ -54,15 +43,16 @@ async function traffic(){
    icon.textContent='✈︎';
    icon.style.transform='rotate('+((Number(ac.track)||0)-90)+'deg)';
    tag.title=[ac.flight?.trim(),ac.r,ac.t,ac.alt_baro+' ft'].filter(Boolean).join(' · ');
-   tag.append(icon,ac.flight?.trim()||ac.r||ac.hex||'', '\n',[ac.r,ac.t].filter(Boolean).join(' '));
+   const flight=ac.flight?.trim();
+   tag.append(icon,flight||ac.r||ac.hex||'', '\n',[flight&&ac.r,ac.t].filter(Boolean).join(' '));
    markers.push(tag);
   }
   el('traffic').replaceChildren(...markers);
   el('trafficState').textContent=markers.length+' airborne ≤15,000 ft';
- }catch{
+ }catch(error){
   if(id!==requestId)return;
   el('traffic').replaceChildren();
-  el('trafficState').textContent='Traffic unavailable';
+  el('trafficState').textContent='Traffic unavailable · '+(error.message.startsWith('HTTP')||error.message==='Stale feed'?error.message:'connection failed');
  }
 }
 function drawMap(){
