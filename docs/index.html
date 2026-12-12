@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PiWOS · Airport weather</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="weather.js"></script>
+<script defer src="display.js"></script>
+</head>
+<body>
+<header>
+<strong><svg viewBox="0 0 32 32" width="32" height="32" fill="currentColor" aria-hidden="true"><path d="M14 12C14 -2 18 -2 18 12L31 20V23L18 19V26L23 29V31L16 30L9 31V29L14 26V19L1 23V20Z"/></svg>PiWOS</strong>
+<form id="switcher">
+<a href="https://github.com/FernSchoenberg/piwos-public" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3V16M6 10L12 16L18 10M3 16V21H21V16"/></svg>Download now</a>
+<label><input id="airport" placeholder="ICAO" aria-label="Airport code" required maxlength="4" minlength="3" pattern="[A-Za-z0-9]{3,4}" autocomplete="off" spellcheck="false"><button aria-label="Change airport">→</button></label>
+</form>
+<details><summary>☰ Menu</summary><nav>
+<button id="refresh">Refresh weather</button>
+<button id="theme">Light mode</button>
+<button id="simple">Simple mode</button>
+<button id="round">Show decimals</button>
+<button id="full">Toggle fullscreen</button>
+</nav></details>
+</header>
+<div id="notice" role="status"></div>
+<main>
+<section>
+<div id="clock"></div>
+<h1 id="title">PiWOS</h1>
+<h2 id="category">—</h2>
+<dl id="readings"></dl>
+</section>
+<aside>
+<svg id="icon" viewBox="0 0 300 235" aria-hidden="true" stroke-linecap="round" fill="none" stroke-width="10">
+<g id="sun" stroke="#ffbf4a"><circle r="48" fill="#ffcc56" stroke="none"/><path d="M0 -66V-84M0 66V84M66 0H84M-66 0H-84M47 47L60 60M-47 -47L-60 -60M47 -47L60 -60M-47 47L-60 60"/></g>
+<path id="moon" fill="#fff2c3" d="M18 -68A70 70 0 1 0 69 16A65 65 0 0 1 18 -68"/>
+<g id="cloud"><path fill="#b6cddd" d="M80 176a42 42 0 0 1 0-84a67 67 0 0 1 129-1a43 43 0 1 1 9 85Z"/><path fill="#f3f8ff" d="M107 181a34 34 0 1 1 6-67a55 55 0 0 1 105 0a34 34 0 1 1 6 67Z"/></g>
+<path id="rain" stroke="#61c5ff" d="M117 198l-12 22M166 198l-12 22M215 198l-12 22"/>
+<path id="storm" fill="#ffcb48" d="M154 141h34l-26 37h23l-58 56 16-42h-21Z"/>
+<path id="fog" stroke="#cae3ed" d="M75 201h147M101 222h151"/>
+<g id="snow" fill="#e6f8ff"><circle cx="110" cy="207" r="8"/><circle cx="162" cy="220" r="8"/><circle cx="214" cy="207" r="8"/></g>
+</svg>
+<div id="daylight"></div>
+</aside>
+</main>
+<footer><div id="age"></div><div id="raw"></div><div>NOAA / National Weather Service · For information only. Do not use for flight decisions.</div></footer>
+</body></html>
