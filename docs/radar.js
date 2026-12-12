@@ -10,7 +10,8 @@ function precipitation(){
  const bbox=[meters(x),-meters(y+h),meters(x+w),-meters(y)].join(',');
  const radar=new Image();
  radar.className='radar';
- radar.alt='Radar unavailable';
+ radar.alt='Precipitation radar';
+ radar.onerror=()=>radar.alt='Radar unavailable';
  radar.src='https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=nexrad-n0q&STYLES=&FORMAT=image/png&TRANSPARENT=TRUE&SRS=EPSG:3857&BBOX='+bbox+'&WIDTH='+Math.min(w,1800)+'&HEIGHT='+Math.min(h,1800);
  el('tiles').querySelector('.radar')?.remove();
  el('tiles').append(radar);
@@ -20,9 +21,27 @@ async function traffic(){
  const {lat,lon}=current;
  const {x,y,w,h,size}=view;
  try{
-  const r=await fetch('https://opendata.adsb.fi/api/v3/lat/'+lat.toFixed(4)+'/lon/'+lon.toFixed(4)+'/dist/45',{signal:AbortSignal.timeout(9000)});
-  if(!r.ok)throw Error();
-  const data=await r.json();
+  const location=lat.toFixed(4)+'/'+lon.toFixed(4);
+  const sources=[
+   ['adsb.lol','https://api.adsb.lol/v2/point/'+location+'/45'],
+   ['adsb.fi','https://opendata.adsb.fi/api/v3/lat/'+lat.toFixed(4)+'/lon/'+lon.toFixed(4)+'/dist/45']
+  ];
+  let data;
+  for(const [provider,url] of sources){
+   if(id!==requestId)return;
+   try{
+    const response=await fetch(url,{signal:AbortSignal.timeout(5500)});
+    if(!response.ok)continue;
+    const payload=await response.json();
+    if(!Array.isArray(payload.ac??payload.aircraft))continue;
+    if(id!==requestId)return;
+    data=payload;
+    el('provider').textContent=provider;
+    el('provider').href='https://'+provider+'/';
+    break;
+   }catch{ /* Try the other public feed. */ }
+  }
+  if(!data)throw Error('No traffic data');
   if(id!==requestId)return;
   const markers=[];
   for(const ac of data.ac??data.aircraft){
