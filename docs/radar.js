@@ -1,6 +1,18 @@
 // Local traffic and precipitation on a station-centered Web Mercator map.
 const mapBox=el('map');
-let view,requestId=0;
+let view,requestId=0,retryAt=0,delay=30000,nextPoll=0;
+function expireTraffic(){
+ const now=Date.now();
+ for(const marker of [...el('traffic').children]){
+  if(Number(marker.dataset.expires)<=now)marker.remove();
+ }
+ const label=el('trafficState');
+ if(now<retryAt){
+  label.textContent='Rate limited · retry in '+Math.ceil((retryAt-now)/1000)+'s';
+ }else if(label.textContent.includes('airborne')){
+  label.textContent=el('traffic').childElementCount+' airborne ≤15,000 ft';
+ }
+}
 function point(lat,lon,size){
  return [size*(lon+180)/360,size*(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2];
 }
@@ -17,6 +29,8 @@ function precipitation(){
  el('tiles').append(radar);
 }
 async function traffic(){
+ if(Date.now()<retryAt){expireTraffic();return;}
+ nextPoll=Date.now()+15000;
  const id=++requestId;
  const {lat,lon}=current;
  const {x,y,w,h,size}=view;
@@ -25,6 +39,13 @@ async function traffic(){
   // Only public airport coordinates go to the relay, never credentials or device location.
   const url='https://proxy.cors.dev/https://api.adsb.lol/v2/point/'+location+'/45';
   const response=await fetch(url,{signal:AbortSignal.timeout(9500),credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});
+  if(id!==requestId)return;
+  if(response.status===429){
+   retryAt=Date.now()+Math.max(delay,1000*(Number(response.headers.get('retry-after'))||0));
+   delay=Math.min(180000,delay*2);
+   expireTraffic();
+   return;
+  }
   if(!response.ok)throw Error('HTTP '+response.status);
   const data=await response.json();
   if(id!==requestId)return;
@@ -32,6 +53,7 @@ async function traffic(){
   const timestamp=Number(data.now);
   const age=Date.now()/1000-(timestamp>1e12?timestamp/1000:timestamp);
   if(!Number.isFinite(age)||age>35||age< -60)throw Error('Stale feed');
+  delay=30000;
   const markers=[];
   for(const ac of data.ac??data.aircraft){
    if(!Number.isFinite(ac.lat)||!Number.isFinite(ac.lon)||!Number.isFinite(ac.alt_baro)||ac.alt_baro>15000||Number(ac.seen_pos??ac.seen??0)+Math.max(0,age)>35)continue;
@@ -39,6 +61,7 @@ async function traffic(){
    if(px<x||px>x+w||py<y||py>y+h)continue;
    const tag=document.createElement('span'),icon=document.createElement('b');
    tag.className='plane';
+   tag.dataset.expires=Date.now()+1000*(35-Math.max(0,age)-Number(ac.seen_pos??ac.seen??0));
    tag.style.left=px-x+'px';tag.style.top=py-y+'px';
    icon.textContent='✈︎';
    icon.style.transform='rotate('+((Number(ac.track)||0)-90)+'deg)';
@@ -124,6 +147,10 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeRadar();});
 el('simple').addEventListener('click',closeRadar);
 let resizeTimer;
 window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(drawMap,300);});
-setInterval(()=>{if(!mapBox.hidden&&!document.hidden)traffic();},15000);
+setInterval(()=>{
+ if(mapBox.hidden||document.hidden)return;
+ expireTraffic();
+ if(Date.now()>=Math.max(nextPoll,retryAt))traffic();
+},1000);
 setInterval(()=>{if(!mapBox.hidden&&!document.hidden)precipitation();},300000);
 document.addEventListener("stationchange",()=>{if(view?.code!==current.code)drawMap();});
