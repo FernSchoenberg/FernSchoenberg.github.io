@@ -7,8 +7,8 @@ const palettes = {
  UNKNOWN:['#30383D','#F0F4F6','#E4E7E9','#293339','#AAB3BA']
 };
 function category(vis,ceiling){
+ if((vis!=null&&vis<1)||(ceiling!=null&&ceiling<500))return 'LIFR';
  if(vis==null || ceiling==null)return 'UNKNOWN';
- if(vis<1 || ceiling<500)return 'LIFR';
  if(vis<3 || ceiling<1000)return 'IFR';
  if(vis<=5 || ceiling<=3000)return 'MVFR';
  return 'VFR';
@@ -24,7 +24,7 @@ function decode(p){
  const vis=sm?Number(sm[2]||0)+Number(sm[3])/Number(sm[4]||1):p.visibility?.value==null?null:Math.round(p.visibility.value/1609.344*100)/100;
  const layers=[...raw.matchAll(/\b(FEW|SCT|BKN|OVC|VV)(\d{3}|\/\/\/)/g)].map(m=>({amount:m[1],feet:m[2]==='///'?null:+m[2]*100}));
  if(!layers.length)for(const l of p.cloudLayers||[])layers.push({amount:l.amount,feet:l.base?.value==null?null:Math.round(l.base.value/.3048/100)*100});
- const clear=/\b(CLR|SKC|NSC|CAVOK)\b/.test(raw)||layers.some(l=>['CLR','SKC'].includes(l.amount));
+ const clear=/\b(CLR|SKC|NSC|NCD|CAVOK)\b/.test(raw)||layers.some(l=>['CLR','SKC','NSC','NCD'].includes(l.amount));
  const base=layers.find(l=>['BKN','OVC','VV'].includes(l.amount));
  const ceiling=base?base.feet:clear||layers.some(l=>['FEW','SCT'].includes(l.amount))?Infinity:null;
  const cover=Math.max(clear?0:-1,...layers.map(l=>({FEW:19,SCT:44,BKN:75,OVC:100,VV:100}[l.amount]??-1)));

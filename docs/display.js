@@ -42,8 +42,8 @@ function tick(force=false){
  const offset=now.toLocaleTimeString('en-US',{timeZone:zone,timeZoneName:'shortOffset'}).split(' ').pop().replace('GMT','UTC');
  el('clock').textContent=time(now,'UTC',true)+' UTC  ·  '+time(now,zone)+' local ('+offset+')';
  const age=Math.floor((now-date)/60000);
- const stale=age>=60||age< -2;
- paint(stale?'UNKNOWN':category(w.prefix==='<'?w.vis-.0001:w.vis,w.ceiling));
+ const stale=!fresh(date);
+ paint(stale?'UNKNOWN':flight(w));
  el('age').textContent=(stale?'STALE · ':'')+'Weather last updated: '+(age<1?'just now':age+' min ago')+' · Last checked: '+time(checked,'UTC')+'Z';
  if(force||lastMinute!==now.getMinutes()){
   drawSky(w,solar(lat,lon,zone,now));
@@ -71,39 +71,67 @@ function render(){
  el('raw').textContent=raw||'';
  tick(true);
 }
-async function get(path){
- const response=await fetch('https://api.weather.gov/stations/'+path,{signal:AbortSignal.timeout(12000)});
- if(!response.ok)throw Error(response.status);
- return response.json();
+const notice=el('notice');
+let requested;
+function showStation(data){
+ current={...data,checked:new Date()};
+ input.value=requested=data.code;
+ notice.replaceChildren();
+ render();
+ document.dispatchEvent(new Event('stationchange'));
 }
-async function loadAirport(code,quiet=false){
+async function loadAirport(value,quiet=false){
  const token=++sequence;
- pending=code;
- if(!quiet)el('notice').textContent='Checking '+code+'…';
+ const id=value.trim().toUpperCase();
+ pending=id;
+ if(!quiet)notice.textContent='Checking '+id+'…';
  try{
-  const same=current?.code===code;
-  const [station,obs]=await Promise.all([same?current.station:get(code),get(code+'/observations/latest')]);
-  if(sequence!==token)return;
-  const [lon,lat]=station.geometry.coordinates,zone=station.properties.timeZone;
-  const date=new Date(obs.properties.timestamp);
-  if(!Number.isFinite(+date)||!zone)throw Error('Incomplete');
-  time(date,zone);
-  const name=station.properties.name.replace(/ International Airport/i,' Intl').replace(/ Airport$/i,'');
-  current={code,station,lat,lon,zone,name,w:decode(obs.properties),raw:obs.properties.rawMessage,date,checked:new Date()};
-  if(!quiet)input.value=code;
-  el('notice').textContent='';
-  render();
-  document.dispatchEvent(new Event("stationchange"));
- }catch(error){
+  directory??=fetch('us-airports.csv',{signal:AbortSignal.timeout(5500)})
+   .then(r=>{if(!r.ok)throw Error();return r.text()}).then(parseDirectory).catch(()=>{directory=null;});
+  await directory;
   if(token!==sequence)return;
-  el('notice').textContent='No observation available for '+code+'. '+(current?'Still showing '+current.code+'. ':'')+'Check the U.S. station code or try again.';
+  const airport=resolveAirport(id),code=airport.code;
+  requested=code;
+  if(!quiet)input.value=code;
+  const info=await readStation(code,current?.code===code?current.station:null).catch(()=>null);
+  if(token!==sequence)return;
+  const report=info&&await observations(code);
+  if(token!==sequence)return;
+  if(report){
+   if(quiet&&current?.code===code){
+    notice.replaceChildren();
+    if(report.date>=current.date){current={...info,...report,checked:new Date()};render();}
+    else current.checked=new Date();
+   }else showStation({...info,...report});
+   return;
+  }
+  const origin=info||airport;
+  const status=current?' Still showing '+current.code+'.':'';
+  if(origin.lat==null){
+   notice.textContent='Could not find '+code+'. Check the airport code or try again.'+status;
+   return;
+  }
+  const message='No recent complete weather report for '+code+'.';
+  notice.textContent=message+' Checking nearby airports…'+status;
+  const match=await suggest(origin,token);
+  if(token!==sequence)return;
+  notice.textContent=message+status;
+  if(match){
+   const button=document.createElement('button');
+   button.textContent='Show '+match.code+' · '+match.name+' ('+match.nm.toFixed(1)+' NM away)';
+   button.onclick=()=>{
+    if(token!==sequence)return;
+    if(fresh(match.date))showStation(match);
+    else loadAirport(match.code);
+   };
+   notice.append(' ',button);
+  }else notice.append(' No nearby report found. Try again shortly.');
  }finally{if(token===sequence)pending=null;}
 }
 input.onfocus=()=>input.select();
 el('switcher').onsubmit=e=>{
  e.preventDefault();
- const id=input.value.toUpperCase();
- loadAirport(id.length===3?'K'+id:id);
+ loadAirport(input.value);
 };
 const menu=document.querySelector('details');
 function action(id,handler){
@@ -113,7 +141,8 @@ function action(id,handler){
 action('theme',b=>{light=!light;b.textContent=light?'Dark mode':'Light mode';tick(true);});
 action('simple',b=>b.textContent=document.body.classList.toggle('compact')?'Detailed mode':'Simple mode');
 action('round',b=>{decimals=!decimals;b.textContent=decimals?'Round readings':'Show decimals';render();});
-action('refresh',()=>loadAirport(current?.code||input.value||'KJFK'));
+action('credits',()=>el('about').showModal());
+action('refresh',()=>loadAirport(requested||current?.code||input.value||'KJFK'));
 action('full',()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen());
 if(!document.fullscreenEnabled)el('full').hidden=true;
 document.addEventListener('click',e=>{if(!menu.contains(e.target))menu.open=false;});
@@ -130,4 +159,4 @@ async function start(){
 }
 document.addEventListener("DOMContentLoaded",start);
 setInterval(()=>tick(),1000);
-setInterval(()=>{if(!pending&&!document.hidden)loadAirport(current?.code||input.value||'KJFK',true);},120000);
+setInterval(()=>{if(!pending&&!document.hidden)loadAirport(requested||current?.code||input.value||'KJFK',true);},120000);

@@ -69,3 +69,12 @@ aside:has(#map:not([hidden])) #icon{display:none}
 .plane:hover .identity:not(.placed){display:block;background:#101821ee;left:50%;transform:translateX(-50%);padding:3px 5px}
 .compact:has(.large) aside{display:block}
 @media(max-width:780px){#map{margin-top:18px}}
+#about{background:var(--bg,#30383d);color:inherit;border:1px solid var(--line);border-radius:14px;text-align:center;padding:2em;line-height:1.6}
+#about::backdrop{background:#0008}
+#about h2{display:block;font-size:1.7rem}
+#about h2:before{display:none}
+#about a{display:inline;background:none;color:inherit;font:inherit;text-decoration:underline;padding:0}
+#about form{justify-content:center;margin-top:1.2em}
+#about button,#notice button{background:var(--button);border:1px solid var(--line)}
+#notice button{margin:4px}
+#notice button:hover,#about button:hover{outline:1px solid currentColor}
