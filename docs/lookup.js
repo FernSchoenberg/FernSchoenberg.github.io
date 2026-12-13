@@ -59,11 +59,11 @@ async function readStation(code,known){
 async function observations(code){
  // A five-minute sensor update can lack sky or visibility. Use one whole report.
  const path=code+'/observations';
- const recent=await get(path+'?limit=12').catch(()=>null);
- const report=selectReport((recent?.features??[]).map(f=>f.properties));
- if(report)return report;
  const latest=await get(path+'/latest').catch(()=>null);
- return selectReport([latest?.properties]);
+ const first=selectReport([latest?.properties]);
+ if(first&&Date.now()-first.date<60*60000)return first;
+ const recent=await get(path+'?limit=12').catch(()=>null);
+ return selectReport([latest?.properties,...(recent?.features??[]).map(f=>f.properties)]);
 }
 async function suggest(origin,token){
  const list=nearby(origin);

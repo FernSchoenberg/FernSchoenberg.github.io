@@ -43,8 +43,9 @@ function tick(force=false){
  el('clock').textContent=time(now,'UTC',true)+' UTC  ·  '+time(now,zone)+' local ('+offset+')';
  const age=Math.floor((now-date)/60000);
  const stale=!fresh(date);
+ el('age').style.fontWeight=age>=60?'bold':'normal';
  paint(stale?'UNKNOWN':flight(w));
- el('age').textContent=(stale?'STALE · ':'')+'Weather last updated: '+(age<1?'just now':age+' min ago')+' · Last checked: '+time(checked,'UTC')+'Z';
+ el('age').textContent=(stale?'STALE · ':age>=60?'OVER 1 HOUR OLD · ':'')+'Weather last updated: '+(age<1?'just now':age+' min ago')+' · Last checked: '+time(checked,'UTC')+'Z';
  if(force||lastMinute!==now.getMinutes()){
   drawSky(w,solar(lat,lon,zone,now));
   lastMinute=now.getMinutes();
@@ -105,6 +106,10 @@ async function loadAirport(value,quiet=false){
    }else showStation({...info,...report});
    return;
   }
+  if(!info&&!airport.lat&&directory===null){
+   notice.textContent='Airport directory unavailable. Try again or enter a full station code.';
+   return;
+  }
   const origin=info||airport;
   const status=current?' Still showing '+current.code+'.':'';
   if(origin.lat==null){
@@ -118,7 +123,7 @@ async function loadAirport(value,quiet=false){
   notice.textContent=message+status;
   if(match){
    const button=document.createElement('button');
-   button.textContent='Show '+match.code+' · '+match.name+' ('+match.nm.toFixed(1)+' NM away)';
+   button.textContent='Show '+match.code+' · '+match.name+' ('+match.nm.toFixed(1)+' NM away, '+Math.max(0,Math.floor((Date.now()-match.date)/60000))+' min old)';
    button.onclick=()=>{
     if(token!==sequence)return;
     if(fresh(match.date))showStation(match);
