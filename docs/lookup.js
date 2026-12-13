@@ -13,7 +13,16 @@ function parseDirectory(csv){
  }
  for(const [alias,record] of aliases)if(!facilities.has(alias))facilities.set(alias,record);
 }
-let directory;
+let directory, internationalDirectory;
+async function isInternationalAirport(id){
+ if(facilities.has(id))return false;
+ internationalDirectory??=fetch('international-airports.txt',{signal:AbortSignal.timeout(5500)})
+  .then(r=>{if(!r.ok)throw Error('Airport directory unavailable');return r.text()})
+  .then(s=>new Set(s.trim().split(/\s+/)))
+  .catch(()=>{internationalDirectory=null;return null;});
+ const codes=await internationalDirectory;
+ return !!codes?.has(id);
+}
 function resolveAirport(input){
  const id=input.trim().toUpperCase();
  return facilities.get(id)||{code:id};

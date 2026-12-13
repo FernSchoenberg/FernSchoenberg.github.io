@@ -94,6 +94,14 @@ async function loadAirport(value,quiet=false){
   const airport=resolveAirport(id),code=airport.code;
   requested=code;
   if(!quiet)input.value=code;
+  // The demo uses US weather stations only. Existing US identifiers take priority
+  // over international aliases, so local FAA identifiers remain usable.
+  if(!facilities.has(id)&&await isInternationalAirport(id)){
+   if(token!==sequence)return;
+   notice.textContent='The web demo only supports US airports. Airports outside the US are supported in the official PiWOS application, where weather data is available.'+(current?' Still showing '+current.code+'.':'');
+   return;
+  }
+  if(token!==sequence)return;
   const info=await readStation(code,current?.code===code?current.station:null).catch(()=>null);
   if(token!==sequence)return;
   const report=info&&await observations(code);
