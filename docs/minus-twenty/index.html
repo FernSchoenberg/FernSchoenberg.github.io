@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minus Twenty</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;height:100dvh;overflow:hidden;padding:env(safe-area-inset-top) 0 0;background:#08080a;color:#f1ece0;font:17px "Helvetica Neue",Helvetica,Arial,sans-serif}
+header{display:flex;align-items:center;padding:8px 10px;gap:8px;border-bottom:2px solid #35343c;font-weight:700}
+.brand{display:flex;align-items:center;gap:6px;letter-spacing:.18em;font-size:16px;white-space:nowrap;margin-right:auto}
+.brand svg{width:24px}
+.dot{width:10px;height:10px;border-radius:50%;background:#35343c}.dot.on{background:#f0a93f}
+button{font:inherit;font-weight:700;background:transparent;color:#f1ece0;border:1px solid #4a4952;border-radius:4px;padding:10px 12px}
+.main{color:#f0a93f;border-color:#f0a93f}
+#status,.small{color:#c5c8d2;font-size:14px}
+#camera{color:#f1ece0;font-size:19px;margin:8px 0 0}
+#aircraft{color:#f1ece0;font-size:17px;margin:8px 0 0}#aircraft small{display:block;color:#c5c8d2}#aircraft .near{color:#f0553f;font-weight:700}
+.browsing #aircraft{display:none}
+.plane svg{width:30px;height:30px;fill:#f1ece0;stroke:#09090b;stroke-width:1.2}.plane.near svg{fill:#f0553f}
+#camera::before{content:"▲";color:#f0553f;margin-right:8px;display:inline-block;transform:rotate(45deg)}
+.hero{border:3px solid #f0a93f;background:#1c1608;border-radius:3px;padding:8px 10px;margin:8px 0;color:#f0a93f}
+.hero.hot{border-color:#f0553f;background:#43100a;color:#f0553f}
+.hero.quiet{border-color:#4a4952;background:transparent;color:#c5c8d2}
+.tier{font-weight:700;letter-spacing:.2em;font-size:15px}
+.signal{display:flex;align-items:stretch;gap:10px}
+.who{flex:1;min-width:0}
+.kind{font-size:34px;line-height:1.1;font-weight:700;color:#f1ece0;margin:4px 0;white-space:nowrap}
+.network{font-size:18px;font-weight:700;color:#f1ece0;margin-top:4px;overflow-wrap:anywhere}
+.network b,.line small b{font-weight:400;color:#c5c8d2}
+.line small{display:block;font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis}
+.line .name{min-width:0}
+.vendor{color:#c5c8d2;font-weight:700;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.small{margin-top:2px}
+.meter{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;min-width:92px;border-left:1px solid currentColor;padding-left:10px}
+.bars{display:flex;align-items:flex-end;gap:3px;height:45px}
+.bars i{width:11px;background:#35343c}.bars i.on{background:currentColor}
+.meter span{font-size:14px;font-weight:700;text-transform:uppercase}
+.line{display:flex;align-items:center;gap:10px;width:100%;border:0;border-radius:0;padding:7px 2px;text-align:left;font-size:17px}
+.line .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.line .bars{height:22px;gap:2px;color:#f0a93f}.line .bars i{width:5px}.line.hot .bars{color:#f0553f}
+.line .word{width:74px;font-weight:400;font-size:15px;color:#c5c8d2}.line .word.up{color:#f0553f}
+.line.quiet{color:#c5c8d2}.line.quiet .bars{color:#77767f}
+.act{width:100%;margin-top:8px;color:#f1ece0;border-color:currentColor;font-size:14px;padding:8px}
+.net{display:flex;align-items:center;gap:8px;padding:6px 2px;border-bottom:1px solid #2b2b31}
+.net .name{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:700}
+.net .name small{display:block;font-weight:400;color:#c5c8d2}
+.net .bars{height:20px;gap:2px;color:#c5c8d2}.net .bars i{width:5px}
+.net button{font-size:13px;padding:7px 10px;min-width:74px}
+.browsing #empty,.browsing #info{display:none}
+.past{border:1px solid #4a4952;border-radius:3px;padding:8px 10px;margin:8px 0}.past.hot{border-color:#f0553f}
+.past .what{font-weight:700;letter-spacing:.08em;color:#f0a93f}.past.hot .what{color:#f0553f}
+.ask{font-size:13px;color:#c5c8d2;margin-top:8px;font-weight:400}
+.buttons{display:flex;gap:6px;margin-top:4px}
+.mute button{border:1px solid #55545c}
+.buttons button{flex:1;font-size:13px;padding:9px 4px}
+button[aria-pressed=true]{background:#f0a93f;border-color:#f0a93f;color:#08080a}
+.top{display:flex;gap:6px}
+header button{font-size:13px;padding:8px;white-space:nowrap}
+#sound{border:0;color:#c5c8d2}#sound[aria-pressed=true]{background:transparent;color:#f0a93f}
+button:disabled{opacity:.45}
+section{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+#alerts{overflow-y:auto;padding:0 12px;-webkit-overflow-scrolling:touch}
+#alerts p{margin:8px 0}
+#mapview{position:relative;border-top:2px solid #35343c}
+#map{flex:1;min-height:0;background:#1a1a20}
+#mapbar{position:absolute;z-index:1000;top:8px;left:8px;right:8px;display:flex;align-items:flex-start;gap:6px;pointer-events:none}
+#mapbar span{margin-right:auto;background:rgba(8,8,10,.9);border:1px solid #35343c;border-radius:4px;padding:9px 11px;font-size:13px;color:#f1ece0}
+#mapbar button{pointer-events:auto;font-size:13px;padding:9px 12px;background:rgba(34,34,42,.95);min-height:36px}
+#empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;height:100%;text-align:center}
+#empty b{font-size:22px;margin-top:8px}
+#empty span{color:#c5c8d2;font-size:14px}
+#info{text-align:center}
+#updatebox{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid #f0a93f;border-radius:12px;padding:8px 8px 8px 12px;margin:8px 0;font-size:14px}
+[hidden]{display:none!important}
+/* dark map: only the street tiles are inverted, so camera colors stay true */
+.leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.9)}
+.leaflet-container{background:#1a1a20}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip,.leaflet-bar a,.leaflet-bar a:hover{background:#22222a;color:#f1ece0;border-color:#35343c}
+.leaflet-container .leaflet-control-attribution{background:rgba(8,8,10,.75);color:#c5c8d2}
+.leaflet-container .leaflet-control-attribution a{color:#8ab4f8}
+</style>
+<header><div class="brand"><svg viewBox="105 391 1855 1195" aria-hidden="true"><path fill="#f1ece0" fill-rule="evenodd" d="M 479,1372 479,1460 658,1460 658,1372 Z M 1301,1255 1282,1260 1270,1266 1261,1272 1245,1289 1237,1303 1232,1318 1230,1330 1231,1351 1234,1363 1240,1376 1249,1389 1261,1401 1275,1410 1291,1416 1302,1418 1325,1418 1339,1415 1352,1410 1369,1399 1381,1387 1392,1368 1396,1356 1398,1343 1397,1322 1393,1307 1386,1293 1381,1286 1364,1270 1346,1260 1329,1255 Z M 1308,1287 1327,1288 1345,1297 1358,1312 1363,1324 1365,1336 1363,1351 1354,1367 1340,1379 1332,1383 1320,1386 1307,1386 1299,1384 1285,1377 1271,1363 1264,1346 1264,1328 1267,1318 1274,1306 1289,1293 Z M 758,1138 735,1154 725,1164 711,1184 700,1209 695,1227 691,1254 781,1263 785,1235 789,1224 797,1211 809,1200 821,1194 832,1191 852,1190 875,1195 887,1202 897,1212 904,1224 907,1234 909,1251 908,1265 902,1286 895,1300 881,1319 858,1343 792,1404 755,1441 732,1467 716,1488 705,1506 691,1537 684,1560 680,1585 999,1585 999,1503 818,1502 833,1481 863,1451 910,1409 944,1375 963,1351 982,1320 994,1289 999,1261 998,1225 995,1211 987,1190 971,1166 950,1146 922,1130 893,1121 863,1117 834,1117 815,1119 792,1124 Z M 1333,1088 1303,1088 1282,1090 1254,1095 1232,1101 1206,1111 1186,1121 1161,1137 1134,1160 1112,1185 1089,1221 1078,1245 1071,1265 1064,1294 1061,1316 1061,1363 1069,1405 1078,1430 1092,1458 1106,1480 1120,1498 1142,1521 1155,1532 1190,1555 1213,1566 1232,1573 1259,1580 1287,1584 1336,1584 1364,1580 1388,1574 1423,1561 1448,1548 1472,1532 1489,1518 1507,1500 1523,1480 1537,1458 1548,1436 1557,1411 1564,1383 1567,1361 1568,1325 1566,1302 1557,1262 1541,1223 1523,1194 1512,1180 1488,1155 1475,1144 1437,1119 1412,1107 1380,1096 1363,1092 Z M 1298,1189 1332,1189 1355,1193 1373,1199 1389,1207 1408,1220 1430,1242 1447,1267 1460,1299 1465,1324 1465,1355 1461,1376 1451,1402 1442,1417 1431,1431 1406,1454 1384,1468 1363,1477 1327,1485 1302,1485 1270,1479 1238,1465 1219,1452 1197,1431 1179,1405 1170,1384 1166,1370 1163,1350 1164,1318 1170,1292 1183,1263 1196,1244 1213,1226 1238,1208 1268,1195 Z M 105,861 105,880 112,903 204,1035 172,1063 137,1099 109,1135 103,1152 103,1162 108,1179 121,1198 141,1216 152,1222 167,1226 182,1226 192,1224 208,1217 217,1211 302,1134 349,1098 394,1068 469,1025 520,1000 595,969 654,949 695,937 771,919 820,910 887,901 945,896 989,894 1060,894 1104,896 1163,901 1229,910 1288,921 1346,935 1407,953 1453,969 1512,993 1561,1016 1606,1040 1659,1072 1700,1100 1747,1136 1831,1212 1841,1219 1857,1226 1869,1228 1882,1227 1899,1222 1912,1215 1922,1207 1932,1195 1940,1175 1942,1163 1942,1148 1939,1136 1930,1121 1899,1089 1853,1047 1944,917 1955,898 1960,879 1960,862 1958,852 1951,835 1944,825 1933,814 1916,804 1896,799 1881,799 1866,802 1845,813 1830,828 1738,960 1701,936 1648,906 1565,866 1521,848 1500,841 1498,837 1586,598 1590,582 1589,556 1585,544 1575,527 1564,516 1552,508 1539,503 1521,500 1498,503 1482,510 1472,517 1463,526 1456,536 1449,552 1360,797 1294,782 1210,768 1146,761 1096,758 1095,452 1090,434 1080,417 1064,402 1051,395 1037,391 1010,391 996,395 983,402 964,421 954,442 952,452 952,757 950,759 907,761 842,768 756,782 704,794 697,779 615,551 607,534 590,515 575,506 558,501 533,501 522,504 509,510 497,519 488,529 479,545 474,564 474,580 477,594 564,831 563,834 496,859 431,888 371,920 322,951 318,948 234,827 220,813 204,804 191,800 169,799 158,801 139,809 132,814 115,833 110,843 Z"/></svg><span>MINUS 20</span><i class="dot" id="dot"></i></div><div class="top">
+<button id="sound" aria-pressed="true">Sound on</button><button id="sync" disabled>Sync</button><button id="connect" class="main">Connect</button></div></header>
+<section id="alerts">
+<p id="status" hidden></p>
+<div id="camera" hidden></div>
+<div id="aircraft" hidden></div>
+<div id="updatebox" hidden><span id="updatetext"></span><button id="install">Install</button></div>
+<div id="list"></div>
+<button id="nearby" class="act" hidden>Nearby networks</button>
+<div id="netlist" hidden></div>
+<button id="recent" class="act">Recent alerts</button>
+<button id="sky" class="act" aria-pressed="false">Police aircraft: off</button>
+<div id="history" hidden></div>
+<div id="empty">
+<svg viewBox="105 391 1855 1195" width="104" aria-hidden="true"><path fill="#f1ece0" fill-rule="evenodd" d="M 479,1372 479,1460 658,1460 658,1372 Z M 1301,1255 1282,1260 1270,1266 1261,1272 1245,1289 1237,1303 1232,1318 1230,1330 1231,1351 1234,1363 1240,1376 1249,1389 1261,1401 1275,1410 1291,1416 1302,1418 1325,1418 1339,1415 1352,1410 1369,1399 1381,1387 1392,1368 1396,1356 1398,1343 1397,1322 1393,1307 1386,1293 1381,1286 1364,1270 1346,1260 1329,1255 Z M 1308,1287 1327,1288 1345,1297 1358,1312 1363,1324 1365,1336 1363,1351 1354,1367 1340,1379 1332,1383 1320,1386 1307,1386 1299,1384 1285,1377 1271,1363 1264,1346 1264,1328 1267,1318 1274,1306 1289,1293 Z M 758,1138 735,1154 725,1164 711,1184 700,1209 695,1227 691,1254 781,1263 785,1235 789,1224 797,1211 809,1200 821,1194 832,1191 852,1190 875,1195 887,1202 897,1212 904,1224 907,1234 909,1251 908,1265 902,1286 895,1300 881,1319 858,1343 792,1404 755,1441 732,1467 716,1488 705,1506 691,1537 684,1560 680,1585 999,1585 999,1503 818,1502 833,1481 863,1451 910,1409 944,1375 963,1351 982,1320 994,1289 999,1261 998,1225 995,1211 987,1190 971,1166 950,1146 922,1130 893,1121 863,1117 834,1117 815,1119 792,1124 Z M 1333,1088 1303,1088 1282,1090 1254,1095 1232,1101 1206,1111 1186,1121 1161,1137 1134,1160 1112,1185 1089,1221 1078,1245 1071,1265 1064,1294 1061,1316 1061,1363 1069,1405 1078,1430 1092,1458 1106,1480 1120,1498 1142,1521 1155,1532 1190,1555 1213,1566 1232,1573 1259,1580 1287,1584 1336,1584 1364,1580 1388,1574 1423,1561 1448,1548 1472,1532 1489,1518 1507,1500 1523,1480 1537,1458 1548,1436 1557,1411 1564,1383 1567,1361 1568,1325 1566,1302 1557,1262 1541,1223 1523,1194 1512,1180 1488,1155 1475,1144 1437,1119 1412,1107 1380,1096 1363,1092 Z M 1298,1189 1332,1189 1355,1193 1373,1199 1389,1207 1408,1220 1430,1242 1447,1267 1460,1299 1465,1324 1465,1355 1461,1376 1451,1402 1442,1417 1431,1431 1406,1454 1384,1468 1363,1477 1327,1485 1302,1485 1270,1479 1238,1465 1219,1452 1197,1431 1179,1405 1170,1384 1166,1370 1163,1350 1164,1318 1170,1292 1183,1263 1196,1244 1213,1226 1238,1208 1268,1195 Z M 105,861 105,880 112,903 204,1035 172,1063 137,1099 109,1135 103,1152 103,1162 108,1179 121,1198 141,1216 152,1222 167,1226 182,1226 192,1224 208,1217 217,1211 302,1134 349,1098 394,1068 469,1025 520,1000 595,969 654,949 695,937 771,919 820,910 887,901 945,896 989,894 1060,894 1104,896 1163,901 1229,910 1288,921 1346,935 1407,953 1453,969 1512,993 1561,1016 1606,1040 1659,1072 1700,1100 1747,1136 1831,1212 1841,1219 1857,1226 1869,1228 1882,1227 1899,1222 1912,1215 1922,1207 1932,1195 1940,1175 1942,1163 1942,1148 1939,1136 1930,1121 1899,1089 1853,1047 1944,917 1955,898 1960,879 1960,862 1958,852 1951,835 1944,825 1933,814 1916,804 1896,799 1881,799 1866,802 1845,813 1830,828 1738,960 1701,936 1648,906 1565,866 1521,848 1500,841 1498,837 1586,598 1590,582 1589,556 1585,544 1575,527 1564,516 1552,508 1539,503 1521,500 1498,503 1482,510 1472,517 1463,526 1456,536 1449,552 1360,797 1294,782 1210,768 1146,761 1096,758 1095,452 1090,434 1080,417 1064,402 1051,395 1037,391 1010,391 996,395 983,402 964,421 954,442 952,452 952,757 950,759 907,761 842,768 756,782 704,794 697,779 615,551 607,534 590,515 575,506 558,501 533,501 522,504 509,510 497,519 488,529 479,545 474,564 474,580 477,594 564,831 563,834 496,859 431,888 371,920 322,951 318,948 234,827 220,813 204,804 191,800 169,799 158,801 139,809 132,814 115,833 110,843 Z"/></svg>
+<b id="headline">Not connected</b><span id="hint">Tap Connect to hear from your detector.</span>
+</div>
+<p class="small" id="info"></p>
+</section>
+<section id="mapview">
+<div id="map"></div>
+<div id="mapbar"><span id="mapinfo">Waiting for your location.</span><button id="center">Center</button><button id="reload">Reload</button></div>
+</section>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const SERVICE='6e400001-b5a3-f393-e0a9-e50e24dcca9e', RX='6e400002-b5a3-f393-e0a9-e50e24dcca9e', TX='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+const $=id=>document.getElementById(id);
+const KIND={bodycam:'BODY CAM',camera:'CAMERA',fleet_modem:'CAR ROUTER',gear:'RADIO GEAR',learned:'LOOKALIKE'};
+const alerts=new Map(), beeped=new Set();
+let picked=null, marking=false, listing=false, taught=[];
+const nets=new Map();
+let past=[], showingPast=false, lateOk=false, flushing=false;
+try{past=JSON.parse(localStorage.getItem('m20-history'))||[]}catch(e){}
+let device, rx, buffer='', audio, soundOn=true, queue=Promise.resolve();
+const decoder=new TextDecoder();
+
+function beep(times){
+  if(!soundOn||!audio) return;
+  for(let i=0;i<times;i++){
+    const o=audio.createOscillator(), g=audio.createGain(), t=audio.currentTime+i*.22;
+    o.frequency.value=1800; g.gain.value=.3; o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t+.12);
+  }
+}
+function send(text){ // one write at a time
+  queue=queue.catch(()=>{}).then(()=>rx.writeValue(new TextEncoder().encode(text)));
+  return queue;
+}
+function say(text){
+  $('status').textContent=text;
+  const linked=text==='Connected.';
+  $('dot').classList.toggle('on',linked);
+  $('headline').textContent=linked?'Listening':text.replace(/\.$/,'');
+  $('hint').textContent=linked?'No matches yet.':text==='Not connected.'?'Tap Connect to hear from your detector.':'';
+}
+function line(text){
+  let m; try{m=JSON.parse(text)}catch(e){return}
+  if(m.learned){taught=m.learned; showNets(); return}
+  if(m.net){nets.set(m.net,{...m,heard:Date.now()-m.age*1000}); showNets(); return}
+  if(m.status){
+    if(m.late){lateOk=true; flush()}
+    const newer=m.update>m.version;
+    if(m.ota||newer){
+      $('updatetext').textContent=m.ota||`Update available: version ${m.update} (you have ${m.version})`;
+      $('install').hidden=!newer||/^(Updating|Update installed)/.test(m.ota||'');
+      $('updatebox').hidden=false;
+    } else if(m.version) $('updatebox').hidden=true;
+    if(m.sync===undefined) return; // a progress line has nothing else in it
+    $('info').textContent=`Sync: ${m.sync}.`+(m.storage?` Storage: ${m.storage}.`:'')+(m.version?` Version ${m.version}.`:'');
+    const stage=m.camera&&m.camera.stage;
+    if(stage&&$('camera').hidden) beep(stage);
+    $('camera').hidden=!stage;
+    if(stage) $('camera').textContent=`${stage===2?'Camera close':'Camera ahead'}: ${Math.round(m.camera.metres*3.281/10)*10} ft`;
+    return;
+  }
+  if(!m.id) return;
+  const old=alerts.get(m.id)||{};
+  // Closer or fading: the same rule as the detector's screen (4 dB over 3 seconds).
+  let {before=m.rssi,at=Date.now(),trend=0}=old;
+  if(Date.now()-(old.heard||0)>10000){before=m.rssi; at=Date.now(); trend=0}
+  else if(Date.now()-at>=3000){const change=m.rssi-before; trend=change>=4?1:change<=-4?-1:0; before=m.rssi; at=Date.now()}
+  alerts.set(m.id,{...old,...m,heard:Date.now(),before,at,trend});
+  if(!beeped.has(m.id)){beeped.add(m.id); if(m.audible) beep(2)}
+  remember(m);
+  render();
+}
+function el(tag,text,cls){const e=document.createElement(tag); if(text!==undefined)e.textContent=text; if(cls)e.className=cls; return e}
+function network(a,tag,cls){
+  const e=el(tag,undefined,cls);
+  if(a.ssid) e.append(el('b','Network: '),a.ssid); else e.append(el('b','No network name'));
+  return e;
+}
+function bars(rssi){
+  const box=el('span',undefined,'bars'), n=Math.max(1,Math.min(5,Math.floor((rssi+100)/10)));
+  for(let i=1;i<=5;i++){const bar=el('i',undefined,i<=n?'on':''); bar.style.height=i*20+'%'; box.append(bar)}
+  box.setAttribute('aria-label',`Signal ${n} of 5`);
+  return box;
+}
+let touching=false;
+addEventListener('touchstart',()=>touching=true,{passive:true});
+addEventListener('touchend',()=>setTimeout(()=>touching=false,300),{passive:true});
+function render(){
+  if(touching) return; // don't swap a button out from under a finger
+  const now=Date.now();
+  for(const [id,a] of alerts) if(now-a.heard>120000) alerts.delete(id); // still in the board's log
+  const list=[...alerts.values()].sort((a,b)=>!!a.muted-!!b.muted||(now-a.heard>30000)-(now-b.heard>30000)||b.tier-a.tier||b.rssi-a.rssi).slice(0,12);
+  $('empty').hidden=list.length>0; $('status').hidden=!list.length||$('status').textContent==='Connected.';
+  const trendWord=(a,live)=>!live?'quiet':a.trend>0?'closer':a.trend<0?'fading':'steady';
+  const mark=(a,live)=>!live?'':a.trend>0?'▲ ':a.trend<0?'▼ ':'▬ ';
+  const top=list.find(a=>a.id===picked)||list[0];
+  const rows=list.map(a=>{
+    const age=Math.round((now-a.heard)/1000), live=age<=10, quiet=age>30||a.muted;
+    const hot=a.tier>=3?' hot':'';
+    if(a!==top){
+      const b=el('button',undefined,'line'+hot+(quiet?' quiet':''));
+      const kind=(KIND[a.category]||a.category).toLowerCase().replace(/^./,c=>c.toUpperCase());
+      const name=el('span',a.category==='learned'?kind:`${kind} (${a.vendor.split(' ')[0]})`,'name');
+      if(a.ssid) name.append(network(a,'small'));
+      b.append(name, bars(a.rssi),
+        el('span',a.muted?'muted':mark(a,live)+trendWord(a,live),'word'+(live&&a.trend>0?' up':'')));
+      b.onclick=()=>{picked=a.id; marking=false; touching=false; render()};
+      return b;
+    }
+    const card=el('div',undefined,'hero'+hot+(quiet?' quiet':''));
+    card.append(el('div',`${String(a.tier_name).toUpperCase()}${a.muted?' · MUTED':a.quiet?' · NO BEEP, YOU MARKED SIMILAR NAMES WRONG':''}`,'tier'));
+    const signal=el('div',undefined,'signal'), who=el('div',undefined,'who');
+    who.append(el('div',KIND[a.category]||a.category,'kind'), el('div',a.vendor,'vendor'), network(a,'div','network'),
+      el('div',`${a.band} · ${a.rssi} dBm · ${age} s ago${a.similar?' · '+a.similar.replace('user-confirmed-source','you said police').replace(': civilian',': you said civilian').replace(': unknown',': you didn’t know'):''}`,'small'));
+    const meter=el('div',undefined,'meter');
+    meter.append(bars(a.rssi),el('span',mark(a,live)+trendWord(a,live)));
+    signal.append(who,meter); card.append(signal);
+    const open=el('button',marking?'Done':'Mark or mute','act');
+    open.onclick=()=>{marking=!marking; picked=a.id; touching=false; render()};
+    card.append(open);
+    if(!marking) return card;
+    const row=(items,current,command)=>{
+      const d=el('div',undefined,'buttons');
+      for(const [value,label] of items){
+        const b=el('button',label); b.setAttribute('aria-pressed',current===value);
+        b.onclick=async()=>{
+          try{await send(command(value)); touching=false; if(command(value).startsWith('review'))a.review=value; else a.label=value; alerts.set(a.id,a); render()}
+          catch(e){say('Not saved. Reconnect and try again.')}
+        };
+        d.append(b);
+      }
+      return d;
+    };
+    card.append(el('div','Was the alert right?','ask'), row([['valid_match','Correct'],['false_positive','Wrong'],['inconclusive','Not sure']],a.review,v=>`review ${a.id} ${v}`),
+      el('div','What is this device?','ask'), row([['user-confirmed-source','Police'],['civilian','Civilian'],['unknown','Don’t know']],a.label,v=>`label ${a.mac} ${v}`));
+    const mute=el('button',a.muted?'Unmute':'Mute this device','act');
+    mute.onclick=async()=>{
+      const on=!a.muted;
+      try{await send(`${on?'mute':'unmute'} ${a.mac}`); touching=false; a.muted=on; render()}
+      catch(e){say('Not saved. Reconnect and try again.')}
+    };
+    card.append(mute);
+    return card;
+  });
+  // the large card always comes first
+  rows.sort((x,y)=>y.classList.contains('hero')-x.classList.contains('hero'));
+  $('list').replaceChildren(...rows);
+}
+// Every network in range, so you can mark one that didn't alert.
+function showNets(){
+  if(touching||!listing) return;
+  const press=(text,command)=>{
+    const b=el('button',text);
+    b.onclick=async()=>{try{await send(command); touching=false; await send('nets')}catch(e){say('Not saved. Reconnect and try again.')}};
+    return b;
+  };
+  const found=[...nets.values()].filter(n=>n.ssid&&Date.now()-n.heard<60000).sort((a,b)=>b.rssi-a.rssi);
+  const rows=found.map(n=>{
+    const row=el('div',undefined,'net'), name=el('span',n.ssid,'name');
+    name.append(el('small',n.marked?`Marked. Flags names like ${n.like}`:n.like?`Would flag names like ${n.like}`:'Too common to learn'));
+    const button=n.marked?press('Unmark',`label ${n.net} unknown`):press('Police',`label ${n.net} user-confirmed-source`);
+    button.disabled=!n.marked&&!n.like;
+    row.append(name,bars(n.rssi),button); return row;
+  });
+  if(!found.length) rows.push(el('div','Listening for networks…','ask'));
+  if(taught.length) rows.push(el('div','Names you taught it','ask'));
+  for(const t of taught){
+    const row=el('div',undefined,'net'), name=el('span',t.pattern,'name');
+    const right=t.count?`${t.count} marked right: others show as ${t.count>2?'high':t.count===2?'likely':'possible'}. `:'';
+    const wrong=t.wrong?`${t.wrong} marked wrong${t.wrong>1&&t.wrong>t.count?': no beep':''}`:'';
+    name.append(el('small',right+wrong));
+    row.append(name,press('Forget',`forget ${t.pattern}`)); rows.push(row);
+  }
+  $('netlist').replaceChildren(...rows);
+}
+$('nearby').onclick=()=>{
+  listing=!listing; touching=false;
+  $('nearby').textContent=listing?'Hide networks':'Nearby networks';
+  $('netlist').hidden=!listing; hideLogo();
+  if(listing){showNets(); send('nets').catch(()=>{})}
+};
+setInterval(()=>{if(listing&&!$('sync').disabled) send('nets').catch(()=>{})},5000);
+// ---------- Recent alerts, kept on this phone so you can mark them later ----------
+function keep(){try{localStorage.setItem('m20-history',JSON.stringify(past))}catch(e){}}
+function remember(m){
+  const now=Date.now();
+  // the same device again within ten minutes is one entry
+  let h=past.find(h=>h.id===m.id||(h.mac===m.mac&&h.category===m.category&&now-h.at<600000));
+  if(!h){h={mac:m.mac,category:m.category,pending:{}}; past.unshift(h); past.length=Math.min(past.length,100)}
+  const changed=h.id!==m.id||h.tier!==m.tier;
+  Object.assign(h,{id:m.id,ssid:m.ssid,vendor:m.vendor,tier:m.tier,tier_name:m.tier_name,type:m.type,at:now});
+  if(!h.pending.mute) h.muted=m.muted;
+  if(m.review&&!h.pending.review) h.review=m.review; // marked on the live card
+  if(changed){keep(); showPast()}
+}
+// Marks wait here until the detector is connected.
+async function flush(){
+  if(flushing||!lateOk) return;
+  flushing=true;
+  try{
+    for(const h of past) for(const what of ['review','label','mute']){
+      const value=h.pending[what]; if(!value) continue;
+      const name=h.type==='beacon'?h.ssid:'';
+      await send(what==='mute'?`${value} ${h.mac}`:`late ${what} ${value} ${h.mac} ${h.id} ${name}`);
+      if(h.pending[what]===value) delete h.pending[what];
+      keep(); await new Promise(r=>setTimeout(r,200)); // the board takes a few at a time
+    }
+  }catch(e){}
+  flushing=false; showPast();
+}
+function showPast(){
+  if(touching||!showingPast) return;
+  const rows=past.map(h=>{
+    const row=el('div',undefined,'past'+(h.tier>=3?' hot':''));
+    const kind=KIND[h.category]||h.category;
+    row.append(el('div',`${kind} · ${String(h.tier_name).toUpperCase()}`,'what'), network(h,'div','network'),
+      el('div',`${h.vendor} · ${new Date(h.at).toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit'})}${Object.keys(h.pending).length?' · waiting to save':''}`,'small'));
+    const choices=(items,what)=>{
+      const d=el('div',undefined,'buttons');
+      for(const [value,label] of items){
+        const b=el('button',label); b.setAttribute('aria-pressed',h[what]===value);
+        b.onclick=()=>{h[what]=value; h.pending[what]=value; keep(); touching=false; showPast(); flush()};
+        d.append(b);
+      }
+      return d;
+    };
+    const mute=el('button',h.muted?'Unmute':'Mute'); 
+    mute.onclick=()=>{h.muted=!h.muted; h.pending.mute=h.muted?'mute':'unmute'; keep(); touching=false; showPast(); flush()};
+    const last=choices([['user-confirmed-source','Police'],['civilian','Civilian']],'label'); last.append(mute);
+    row.append(choices([['valid_match','Correct'],['false_positive','Wrong'],['inconclusive','Not sure']],'review'), last);
+    return row;
+  });
+  if(!rows.length) rows.push(el('div','Nothing yet. Alerts appear here while this page is connected.','ask'));
+  else{
+    if(past.some(h=>Object.keys(h.pending).length)) rows.unshift(el('div',lateOk?'Saving…':'Marks save when the detector is connected and up to date.','ask'));
+    const clear=el('button','Clear the list','act');
+    clear.onclick=()=>{if(confirm('Clear recent alerts? Marks not yet saved are lost.')){past=[]; keep(); touching=false; showPast()}};
+    rows.push(clear);
+  }
+  $('history').replaceChildren(...rows);
+}
+function hideLogo(){$('alerts').classList.toggle('browsing',listing||showingPast)}
+$('recent').onclick=()=>{
+  showingPast=!showingPast; touching=false;
+  $('recent').textContent=showingPast?'Hide recent alerts':'Recent alerts';
+  $('history').hidden=!showingPast; hideLogo(); showPast(); flush();
+};
+// ---------- Police aircraft, from public ADS-B reports (needs the internet, not the detector) ----------
+// Off until switched on, because it sends your rough location (to about 7 miles) to an aircraft data service.
+let skyOn=false, fleet=null, skyTimer=0, planes=null;
+// A marker for each, pointing the way it is flying.
+function skyMap(seen){
+  if(typeof map==='undefined'||!map) return;
+  planes=planes||L.layerGroup().addTo(map);
+  planes.clearLayers();
+  for(const {a,who,far} of seen){
+    const icon=L.divIcon({className:'plane'+(far<=5?' near':''),iconSize:[30,30],iconAnchor:[15,15],
+      html:`<svg viewBox="0 0 24 24" style="transform:rotate(${Number(a.track)||0}deg)"><path d="M12 2l2 8 8 5v2l-8-2-.5 5 2.5 2v1l-4-1-4 1v-1l2.5-2-.5-5-8 2v-2l8-5z"/></svg>`});
+    const label=el('div',[who[1],who[0],typeof a.alt_baro==='number'?`${a.alt_baro.toLocaleString()} ft`:''].filter(Boolean).join(' · '));
+    L.marker([a.lat,a.lon],{icon,zIndexOffset:1000}).bindPopup(label).addTo(planes);
+  }
+}
+const skyBeeped=new Map();
+function miles(aLat,aLon,bLat,bLon){
+  const r=Math.PI/180, x=(bLon-aLon)*r*Math.cos((aLat+bLat)/2*r), y=(bLat-aLat)*r;
+  return Math.hypot(x,y)*3958.8;
+}
+function compass(aLat,aLon,bLat,bLon){
+  const r=Math.PI/180, a=Math.atan2((bLon-aLon)*Math.cos((aLat+bLat)/2*r),bLat-aLat)/r;
+  return ['N','NE','E','SE','S','SW','W','NW'][Math.round(((a+360)%360)/45)%8];
+}
+// Netlify passes the request on itself (netlify.toml). Elsewhere, a public relay does.
+const RELAY=!location.hostname.endsWith('netlify.app'), SOURCE=RELAY?'adsb.lol':'adsb.fi';
+function skyUrl(lat,lon){
+  return RELAY?`https://proxy.cors.dev/https://api.adsb.lol/v2/point/${lat}/${lon}/25`:`/adsb/v3/lat/${lat}/lon/${lon}/dist/25`;
+}
+function skyText(text){$('aircraft').replaceChildren(el('small',text)); $('aircraft').hidden=false}
+async function skyCheck(){
+  clearTimeout(skyTimer);
+  if(!skyOn) return;
+  try{
+    if(!here) skyText('Police aircraft: waiting for your location.');
+    else{
+      if(!fleet){const res=await fetch('police-aircraft.json'); if(!res.ok) throw 0; fleet=await res.json()}
+      const res=await fetch(skyUrl(here.lat.toFixed(1),here.lng.toFixed(1)),{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
+      if(!res.ok) throw 0;
+      const data=await res.json();
+      if(!skyOn) return;
+      const seen=(data.ac||data.aircraft||[])
+        .filter(a=>fleet[a.hex]&&a.lat!==undefined&&a.alt_baro!=='ground'&&!(a.seen_pos>60))
+        .map(a=>({a,who:fleet[a.hex],far:miles(here.lat,here.lng,a.lat,a.lon)}))
+        .filter(p=>p.far<=15).sort((x,y)=>x.far-y.far);
+      skyMap(seen);
+      let beeping=false;
+      const rows=seen.map(({a,who,far})=>{
+        const near=far<=5, row=el('div',undefined,near?'near':'');
+        row.append(`Police aircraft ${far.toFixed(1)} mi ${compass(here.lat,here.lng,a.lat,a.lon)}`+(typeof a.alt_baro==='number'?` · ${a.alt_baro.toLocaleString()} ft`:''),
+          el('small',[who[1],who[2],who[0]].filter(Boolean).join(' · ')));
+        // once per visit: again only after ten minutes away
+        if(near){if(Date.now()-(skyBeeped.get(a.hex)||0)>600000) beeping=true; skyBeeped.set(a.hex,Date.now())}
+        return row;
+      });
+      if(beeping) beep(2);
+      if(rows.length){rows.push(el('small',`Aircraft data: ${SOURCE}`)); $('aircraft').replaceChildren(...rows); $('aircraft').hidden=false}
+      else skyText(`No listed police aircraft reporting within 15 mi. Data: ${SOURCE}`);
+    }
+  }catch(e){skyMap([]); if(skyOn) skyText('Police aircraft: couldn’t get data. Trying again.')}
+  skyTimer=setTimeout(skyCheck,here?15000:3000);
+}
+function skySet(on){
+  skyOn=on; $('sky').textContent=`Police aircraft: ${on?'on':'off'}`; $('sky').setAttribute('aria-pressed',on);
+  try{localStorage.setItem('m20-sky',on?'1':'')}catch(e){}
+  if(!on){clearTimeout(skyTimer); $('aircraft').hidden=true; skyMap([])} else skyCheck();
+}
+$('sky').onclick=()=>{
+  try{audio=audio||new (window.AudioContext||window.webkitAudioContext)(); audio.resume()}catch(e){}
+  skySet(!skyOn);
+};
+try{if(localStorage.getItem('m20-sky')) skySet(true)}catch(e){}
+async function link(){
+  say('Connecting…');
+  const server=await device.gatt.connect();
+  const service=await server.getPrimaryService(SERVICE);
+  const tx=await service.getCharacteristic(TX);
+  rx=await service.getCharacteristic(RX);
+  buffer='';
+  tx.addEventListener('characteristicvaluechanged',e=>{
+    buffer+=decoder.decode(e.target.value,{stream:true});
+    const parts=buffer.split('\n'); buffer=parts.pop(); parts.forEach(line);
+  });
+  await tx.startNotifications();
+  // The first write makes the phone ask for the pairing code.
+  say('Enter the pairing code if your phone asks.');
+  for(let tries=0;;tries++){
+    try{await send(`time ${Math.floor(Date.now()/1000)}`); break}
+    catch(e){if(tries>=10) throw e; await new Promise(r=>setTimeout(r,3000))}
+  }
+  say('Connected.'); $('sync').disabled=false; $('nearby').hidden=false;
+  try{await navigator.wakeLock.request('screen')}catch(e){}
+}
+$('connect').onclick=async()=>{
+  if(!navigator.bluetooth){say('This browser has no Bluetooth. On iPhone, open this page in Bluefy.');return}
+  try{
+    audio=audio||new (window.AudioContext||window.webkitAudioContext)(); audio.resume();
+    device=await navigator.bluetooth.requestDevice({filters:[{services:[SERVICE]}]});
+    device.addEventListener('gattserverdisconnected',()=>{
+      say('Disconnected. Trying again…'); $('sync').disabled=true; $('nearby').hidden=true; $('netlist').hidden=true; listing=false; lateOk=false; $('nearby').textContent='Nearby networks'; hideLogo(); $('camera').hidden=true;
+      $('updatebox').hidden=true;
+      (async()=>{ // keep trying: an update restarts the board, which takes a while
+        for(let i=0;i<10;i++){
+          await new Promise(r=>setTimeout(r,3000));
+          try{await link(); return}catch(e){}
+        }
+        say('Disconnected. Tap Connect.');
+      })();
+    });
+    await link();
+  }catch(e){say('Not connected: '+e.message)}
+};
+$('install').onclick=()=>{
+  if(confirm('Install the update? Detection pauses until the board restarts.')) send('update').catch(()=>say('Couldn’t start the update.'));
+};
+$('sync').onclick=()=>send('sync').catch(()=>{say('Couldn’t start the sync.')});
+$('sound').onclick=()=>{soundOn=!soundOn; $('sound').textContent=soundOn?'Sound on':'Sound off'; $('sound').setAttribute('aria-pressed',soundOn); if(soundOn)beep(1)};
+setInterval(render,2000);
+
+// ---------- Map: phone location and plate readers from OpenStreetMap ----------
+let map, me, ring, dots, here=null, follow=true, covered=null, loading=false, askedAt=0, cameras=[], saved=null, checked=false, ready=false, problem='';
+const CACHE='m20-cameras';
+function openMap(){
+  if(!window.L){$('mapinfo').textContent='The map didn’t load. Check your signal and reload the page.';return}
+  if(map){map.invalidateSize();return}
+  map=L.map('map',{preferCanvas:true,zoomControl:false}).setView([39.5,-98.35],4);
+  map.attributionControl.setPosition('bottomleft').setPrefix(false);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
+  dots=L.layerGroup().addTo(map);
+  map.on('dragstart',()=>follow=false);
+  map.on('zoomend',plot); // cones are sized for the zoom level
+  try{const c=JSON.parse(localStorage.getItem(CACHE)); if(c){cameras=c.cameras; covered=L.latLngBounds(c.box); ready=true; plot()}}catch(e){}
+  readSaved().then(()=>{checked=true; map.on('moveend',()=>loadCameras(false)); loadCameras(false)});
+  if(!navigator.geolocation){$('mapinfo').textContent='This browser can’t share your location.';return}
+  navigator.geolocation.watchPosition(moved,e=>{
+    $('mapinfo').textContent=e.code===1?'Location is blocked. Allow it for this browser in your phone’s settings.':'No location fix yet.';
+  },{enableHighAccuracy:true,maximumAge:2000});
+}
+function moved(pos){
+  const first=!here; here=L.latLng(pos.coords.latitude,pos.coords.longitude);
+  if(!me){
+    ring=L.circle(here,{radius:pos.coords.accuracy,color:'#3b82f6',weight:1,fillOpacity:.12,interactive:false}).addTo(map);
+    me=L.circleMarker(here,{radius:8,color:'#fff',weight:3,fillColor:'#3b82f6',fillOpacity:1}).addTo(map);
+  }
+  me.setLatLng(here); ring.setLatLng(here).setRadius(pos.coords.accuracy);
+  if(follow) map.setView(here,first?14:map.getZoom());
+  if(!saved) loadCameras(false); describe();
+}
+function describe(){
+  if(problem){$('mapinfo').textContent=problem;return}
+  if(!ready){$('mapinfo').textContent=here?'Loading cameras…':'Waiting for your location.';return}
+  let near=Infinity;
+  if(here) for(const c of saved||cameras)
+    if(Math.abs(c.lat-here.lat)<.5&&Math.abs(c.lon-here.lng)<.7) near=Math.min(near,here.distanceTo([c.lat,c.lon]));
+  $('mapinfo').textContent=(cameras.length?`${cameras.length} camera${cameras.length>1?'s':''} in view`:'No mapped cameras in view')+
+    (near<Infinity?` · nearest ${near<300?Math.round(near*3.281/10)*10+' ft':(near/1609.34).toFixed(1)+' mi'}`:'');
+}
+// cameras.bin next to this page (from tools/build_camera_map.py), if it was uploaded.
+async function readSaved(){
+  try{
+    const res=await fetch('cameras.bin'); if(!res.ok) return;
+    const d=new DataView(await res.arrayBuffer());
+    if(d.getUint32(0,true)!==0x314d4143) return; // "CAM1"
+    const makers=['','Flock Safety','Motorola','Axon',''], list=[];
+    for(let i=0,at=20;i<d.getUint32(8,true);i++,at+=12){
+      const facing=d.getUint16(at+8,true);
+      list.push({lat:d.getInt32(at,true)/1e6, lon:d.getInt32(at+4,true)/1e6,
+        tags:{manufacturer:makers[d.getUint8(at+10)]||'', direction:facing===0xffff?'':String(facing)}});
+    }
+    saved=list;
+  }catch(e){}
+}
+async function loadCameras(force){
+  if(!checked) return; // still looking for cameras.bin
+  if(map.getZoom()<10){if(force)$('mapinfo').textContent='Zoom in to see cameras.';return}
+  const view=map.getBounds();
+  if(saved){
+    const box=view.pad(.3);
+    cameras=saved.filter(c=>box.contains([c.lat,c.lon])); ready=true; problem=''; plot(); describe(); return;
+  }
+  if(loading||(!force&&(covered&&covered.contains(view)||Date.now()-askedAt<15000))) return;
+  loading=true; askedAt=Date.now(); problem=''; ready=false; describe();
+  const box=view.pad(1), b=[box.getSouth(),box.getWest(),box.getNorth(),box.getEast()].map(v=>v.toFixed(4));
+  try{
+    const query=`[out:json][timeout:25];node["surveillance:type"="ALPR"](${b.join(',')});out;`;
+    const res=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:new URLSearchParams({data:query}),signal:AbortSignal.timeout(30000)});
+    if(!res.ok) throw new Error('error '+res.status);
+    const found=await res.json();
+    if(found.remark) throw new Error('busy');
+    cameras=found.elements.map(e=>({lat:e.lat,lon:e.lon,tags:e.tags||{}}));
+    covered=box; ready=true;
+    try{localStorage.setItem(CACHE,JSON.stringify({cameras,box:[[+b[0],+b[1]],[+b[2],+b[3]]]}))}catch(e){}
+    plot();
+  }catch(e){problem=`Cameras didn’t load (${e.message}). Tap Reload.`}
+  loading=false; describe();
+}
+// The view cone: the direction is mapped, the width is an assumed typical value.
+const VIEW_ANGLE=50;
+function wedge(c,deg,color){
+  const flat=Math.cos(c.lat*Math.PI/180);
+  // Same size on screen at any zoom, so it stays visible around the dot.
+  const metres=(map.getZoom()>=15?44:28)*156543*flat/2**map.getZoom();
+  const corners=[[c.lat,c.lon]];
+  for(let i=0;i<=6;i++){
+    const r=(deg-VIEW_ANGLE/2+VIEW_ANGLE*i/6)*Math.PI/180;
+    corners.push([c.lat+Math.cos(r)*metres/111320, c.lon+Math.sin(r)*metres/(111320*flat)]);
+  }
+  L.polygon(corners,{color,weight:1.5,fillColor:color,fillOpacity:.3,interactive:false}).addTo(dots);
+}
+function plot(){
+  dots.clearLayers();
+  for(const c of cameras){
+    const tags=c.tags, who=['manufacturer','brand','operator','name'].map(k=>tags[k]||'').join(' ');
+    const flock=/flock/i.test(who), color=flock?'#e0341c':'#f0a93f';
+    const points=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+    const facing=String(tags.direction||tags['camera:direction']||'').toUpperCase().split(/[;,]/).map(v=>v.trim())
+      .map(v=>points.includes(v)?points.indexOf(v)*22.5:/^\d+(\.\d+)?$/.test(v)?+v:null).filter(v=>v!==null);
+    if(map.getZoom()>=13) for(const deg of facing) wedge(c,deg,color);
+    const info=el('div');
+    info.append(el('b',flock?'Flock plate reader':'Plate reader'));
+    for(const v of [tags.manufacturer||tags.brand, tags.operator, facing.length?`Faces about ${facing.map(d=>Math.round(d)+'°').join(', ')}`:'Direction not mapped'])
+      if(v) info.append(el('div',v));
+    L.circleMarker([c.lat,c.lon],{radius:7,color:'#08080a',weight:1.5,fillColor:color,fillOpacity:1}).bindPopup(info).addTo(dots);
+  }
+}
+openMap();
+$('center').onclick=()=>{follow=true; if(here) map.setView(here,Math.max(map.getZoom(),14))};
+$('reload').onclick=()=>map&&loadCameras(true);
+</script>
