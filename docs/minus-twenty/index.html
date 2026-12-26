@@ -211,7 +211,7 @@ function render(){
     card.append(el('div',`${String(a.tier_name).toUpperCase()}${a.muted?' · MUTED':a.quiet?' · NO BEEP, YOU MARKED SIMILAR NAMES WRONG':''}`,'tier'));
     const signal=el('div',undefined,'signal'), who=el('div',undefined,'who');
     who.append(el('div',KIND[a.category]||a.category,'kind'), el('div',a.vendor,'vendor'), network(a,'div','network'),
-      el('div',`${a.band} · ${a.rssi} dBm · ${age} s ago${a.similar?' · '+a.similar.replace('user-confirmed-source','you said police').replace(': civilian',': you said civilian').replace(': unknown',': you didn’t know'):''}`,'small'));
+      el('div',`${a.band} · ${a.rssi} dBm · ${age} s ago${a.similar&&!a.similar.startsWith('same vendor prefix')?' · '+a.similar.replace('user-confirmed-source','you said police').replace(': civilian',': you said civilian').replace(': unknown',': you didn’t know'):''}`,'small'));
     const meter=el('div',undefined,'meter');
     meter.append(bars(a.rssi),el('span',mark(a,live)+trendWord(a,live)));
     signal.append(who,meter); card.append(signal);
