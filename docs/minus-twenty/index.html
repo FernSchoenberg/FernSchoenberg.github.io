@@ -14,9 +14,13 @@ button{font:inherit;font-weight:700;background:transparent;color:#f1ece0;border:
 .main{color:#f0a93f;border-color:#f0a93f}
 #status,.small{color:#c5c8d2;font-size:14px}
 #camera{color:#f1ece0;font-size:19px;margin:8px 0 0}
-#aircraft{color:#f1ece0;font-size:17px;margin:8px 0 0}#aircraft small{display:block;color:#c5c8d2}#aircraft .near{color:#f0553f;font-weight:700}
+#aircraft{margin:8px 0 0}#aircraft>.small{display:block}
+#aircraft .kind{font-size:28px}#aircraft .vendor{white-space:normal;line-height:1.2}#aircraft .line{padding:5px 2px}
+.pointer{width:44px;height:44px;fill:currentColor}.line .pointer{width:20px;height:20px;color:#f0a93f}
+.flying #empty{display:none}
 .browsing #aircraft{display:none}
-.plane svg{width:30px;height:30px;fill:#f1ece0;stroke:#09090b;stroke-width:1.2}.plane.near svg{fill:#f0553f}
+.plane{background:#09090b;border:2px solid #f1ece0;border-radius:50%}.plane.near{border-color:#f0553f}
+.plane svg{display:block;margin:4px;width:30px;height:30px;fill:#f1ece0;}.plane.near svg{fill:#f0553f}
 #camera::before{content:"▲";color:#f0553f;margin-right:8px;display:inline-block;transform:rotate(45deg)}
 .hero{border:3px solid #f0a93f;background:#1c1608;border-radius:3px;padding:8px 10px;margin:8px 0;color:#f0a93f}
 .hero.hot{border-color:#f0553f;background:#43100a;color:#f0553f}
@@ -344,33 +348,74 @@ $('recent').onclick=()=>{
 // ---------- Police aircraft, from public ADS-B reports (needs the internet, not the detector) ----------
 // On unless switched off. It sends your rough location (to about 7 miles) to an aircraft data service.
 let skyOn=false, fleet=null, skyTimer=0, planes=null;
-// A marker for each, pointing the way it is flying.
+const PLANE='<path d="M12 2l2 8 8 5v2l-8-2-.5 5 2.5 2v1l-4-1-4 1v-1l2.5-2-.5-5-8 2v-2l8-5z"/>';
+// Seen from above: cabin, tail boom and tail, with the rotor blades across it.
+const HELI='<path d="M2.4 3.6 3.6 2.4 21.6 20.4l-1.2 1.2zM20.4 2.4l1.2 1.2L3.6 21.6l-1.2-1.2z"/><ellipse cx="12" cy="11" rx="4.2" ry="6"/><path d="M11 16h2v5h3v2H8v-2h3z"/>';
+// While one is within 5 miles the map zooms out to show it, until you move the map or tap Center.
+let shown=[], framing=false;
+const passed=new Set();
+function skyPass(){for(const p of shown) if(p.far<=5) passed.add(p.a.hex); framing=false}
+// A marker for each, pointing the way it is flying, and a dotted line to the close ones.
 function skyMap(seen){
+  shown=seen;
   if(typeof map==='undefined'||!map) return;
   planes=planes||L.layerGroup().addTo(map);
   planes.clearLayers();
   for(const {a,who,far} of seen){
-    const icon=L.divIcon({className:'plane'+(far<=5?' near':''),iconSize:[30,30],iconAnchor:[15,15],
-      html:`<svg viewBox="0 0 24 24" style="transform:rotate(${Number(a.track)||0}deg)"><path d="M12 2l2 8 8 5v2l-8-2-.5 5 2.5 2v1l-4-1-4 1v-1l2.5-2-.5-5-8 2v-2l8-5z"/></svg>`});
+    const icon=L.divIcon({className:'plane'+(far<=5?' near':''),iconSize:[42,42],iconAnchor:[21,21],
+      html:`<svg viewBox="0 0 24 24" style="transform:rotate(${Number(a.track)||0}deg)">${who[3]?HELI:PLANE}</svg>`});
     const label=el('div',[who[1],who[0],typeof a.alt_baro==='number'?`${a.alt_baro.toLocaleString()} ft`:''].filter(Boolean).join(' · '));
     L.marker([a.lat,a.lon],{icon,zIndexOffset:1000}).bindPopup(label).addTo(planes);
+    if(far<=5&&here) L.polyline([here,[a.lat,a.lon]],{color:'#f0553f',weight:3,dashArray:'2 9',interactive:false}).addTo(planes);
   }
+  const near=seen.filter(p=>p.far<=5);
+  for(const hex of passed) if(!near.some(p=>p.a.hex===hex)) passed.delete(hex);
+  if(here&&near.some(p=>!passed.has(p.a.hex))){
+    framing=true; follow=false;
+    map.fitBounds(L.latLngBounds([here,...near.map(p=>[p.a.lat,p.a.lon])]),{paddingTopLeft:[36,96],paddingBottomRight:[36,44],maxZoom:14,animate:false});
+  } else if(framing){framing=false; follow=true; if(here) map.setView(here,14)}
 }
 const skyBeeped=new Map();
 function miles(aLat,aLon,bLat,bLon){
   const r=Math.PI/180, x=(bLon-aLon)*r*Math.cos((aLat+bLat)/2*r), y=(bLat-aLat)*r;
   return Math.hypot(x,y)*3958.8;
 }
-function compass(aLat,aLon,bLat,bLon){
+function bearing(aLat,aLon,bLat,bLon){
   const r=Math.PI/180, a=Math.atan2((bLon-aLon)*Math.cos((aLat+bLat)/2*r),bLat-aLat)/r;
-  return ['N','NE','E','SE','S','SW','W','NW'][Math.round(((a+360)%360)/45)%8];
+  return (a+360)%360;
+}
+const compass=deg=>['N','NE','E','SE','S','SW','W','NW'][Math.round(deg/45)%8];
+// A triangle pointing from you to the aircraft, north up like the map.
+function pointer(deg){
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 24 24'); svg.setAttribute('class','pointer'); svg.setAttribute('aria-hidden','true');
+  svg.style.transform=`rotate(${deg}deg)`; svg.innerHTML='<path d="M12 1 21 22 12 17 3 22z"/>';
+  return svg;
+}
+// Close ones get a card like any other alert; farther ones a row.
+function skyCard({a,who,far}){
+  const deg=bearing(here.lat,here.lng,a.lat,a.lon), kind=who[3]?'Helicopter':'Plane';
+  const height=typeof a.alt_baro==='number'?`${a.alt_baro.toLocaleString()} ft`:'';
+  if(far>5){
+    const row=el('div',undefined,'line quiet'), name=el('span',`Police ${kind.toLowerCase()}`,'name');
+    name.append(el('small',who[1]));
+    row.append(name,pointer(deg),el('span',`${far.toFixed(1)} mi ${compass(deg)}`,'word'));
+    return row;
+  }
+  const card=el('div',undefined,'hero hot'), signal=el('div',undefined,'signal'), info=el('div',undefined,'who'), meter=el('div',undefined,'meter');
+  const tail=el('div',undefined,'network'); tail.append(el('b','Tail: '),who[0]);
+  info.append(el('div',kind.toUpperCase(),'kind'),el('div',who[1],'vendor'),tail,
+    el('div',[who[2],height].filter(Boolean).join(' · '),'small'));
+  meter.append(pointer(deg),el('span',`${far.toFixed(1)} mi ${compass(deg)}`));
+  signal.append(info,meter); card.append(el('div','POLICE AIRCRAFT','tier'),signal);
+  return card;
 }
 // Netlify passes the request on itself (netlify.toml). Elsewhere, a public relay does.
 const RELAY=!location.hostname.endsWith('netlify.app'), SOURCE=RELAY?'adsb.lol':'adsb.fi';
 function skyUrl(lat,lon){
   return RELAY?`https://proxy.cors.dev/https://api.adsb.lol/v2/point/${lat}/${lon}/25`:`/adsb/v3/lat/${lat}/lon/${lon}/dist/25`;
 }
-function skyText(text){$('aircraft').replaceChildren(el('small',text)); $('aircraft').hidden=false}
+function skyText(text){$('alerts').classList.remove('flying'); $('aircraft').replaceChildren(el('div',text,'small')); $('aircraft').hidden=false}
 async function skyCheck(){
   clearTimeout(skyTimer);
   if(!skyOn) return;
@@ -388,16 +433,14 @@ async function skyCheck(){
         .filter(p=>p.far<=15).sort((x,y)=>x.far-y.far);
       skyMap(seen);
       let beeping=false;
-      const rows=seen.map(({a,who,far})=>{
-        const near=far<=5, row=el('div',undefined,near?'near':'');
-        row.append(`Police aircraft ${far.toFixed(1)} mi ${compass(here.lat,here.lng,a.lat,a.lon)}`+(typeof a.alt_baro==='number'?` · ${a.alt_baro.toLocaleString()} ft`:''),
-          el('small',[who[1],who[2],who[0]].filter(Boolean).join(' · ')));
+      const rows=seen.map(p=>{
         // once per visit: again only after ten minutes away
-        if(near){if(Date.now()-(skyBeeped.get(a.hex)||0)>600000) beeping=true; skyBeeped.set(a.hex,Date.now())}
-        return row;
+        if(p.far<=5){if(Date.now()-(skyBeeped.get(p.a.hex)||0)>600000) beeping=true; skyBeeped.set(p.a.hex,Date.now())}
+        return skyCard(p);
       });
+      $('alerts').classList.toggle('flying',seen.some(p=>p.far<=5));
       if(beeping) beep(2);
-      if(rows.length){rows.push(el('small',`Aircraft data: ${SOURCE}`)); $('aircraft').replaceChildren(...rows); $('aircraft').hidden=false}
+      if(rows.length){rows.push(el('div',`Aircraft data: ${SOURCE}`,'small')); $('aircraft').replaceChildren(...rows); $('aircraft').hidden=false}
       else skyText(`No listed police aircraft reporting within 15 mi. Data: ${SOURCE}`);
     }
   }catch(e){skyMap([]); if(skyOn) skyText('Police aircraft: couldn’t get data. Trying again.')}
@@ -406,7 +449,7 @@ async function skyCheck(){
 function skySet(on){
   skyOn=on; $('sky').textContent=`Police aircraft: ${on?'on':'off'}`; $('sky').setAttribute('aria-pressed',on);
   try{localStorage.setItem('m20-sky',on?'1':'0')}catch(e){}
-  if(!on){clearTimeout(skyTimer); $('aircraft').hidden=true; skyMap([])} else skyCheck();
+  if(!on){clearTimeout(skyTimer); $('aircraft').hidden=true; $('alerts').classList.remove('flying'); skyMap([])} else skyCheck();
 }
 $('sky').onclick=()=>{
   try{audio=audio||new (window.AudioContext||window.webkitAudioContext)(); audio.resume()}catch(e){}
@@ -474,7 +517,7 @@ function openMap(){
   map.attributionControl.setPosition('bottomleft').setPrefix(false);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
   dots=L.layerGroup().addTo(map);
-  map.on('dragstart',()=>follow=false);
+  map.on('dragstart',()=>{follow=false; skyPass()});
   map.on('zoomend',plot); // cones are sized for the zoom level
   try{const c=JSON.parse(localStorage.getItem(CACHE)); if(c){cameras=c.cameras; covered=L.latLngBounds(c.box); ready=true; plot()}}catch(e){}
   readSaved().then(()=>{checked=true; map.on('moveend',()=>loadCameras(false)); loadCameras(false)});
@@ -494,6 +537,7 @@ function moved(pos){
   }
   me.setLatLng(here); ring.setLatLng(here).setRadius(pos.coords.accuracy);
   if(follow) map.setView(here,first?14:map.getZoom());
+  if(shown.length) skyMap(shown); // the line starts where you are now
   if(!saved) loadCameras(false); describe();
 }
 function describe(){
@@ -574,6 +618,6 @@ function plot(){
   }
 }
 openMap();
-$('center').onclick=()=>{follow=true; if(here) map.setView(here,Math.max(map.getZoom(),14))};
+$('center').onclick=()=>{skyPass(); follow=true; if(here) map.setView(here,Math.max(map.getZoom(),14))};
 $('reload').onclick=()=>map&&loadCameras(true);
 </script>
