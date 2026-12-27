@@ -550,7 +550,7 @@ function gps(text,state){$('gps').textContent=text; $('gps').className=state}
 // leave them empty always, so they are also worked out from the last position.
 const MOVING=2.2; // metres a second, about 5 mph
 const ZOOMS=[{under:25,zoom:16},{under:45,zoom:15},{under:65,zoom:14},{under:Infinity,zoom:13}];
-let course=null, speed=0, last=null, arrow, ahead, autoZoom=true, level=null, wanted=null, wantedAt=0;
+let course=null, speed=0, last=null, arrow, autoZoom=true, level=null, wanted=null, wantedAt=0;
 function track(pos){
   const c=pos.coords, at=pos.timestamp||Date.now();
   let v=c.speed??-1, h=c.heading??-1;
@@ -584,22 +584,19 @@ function frame(zoom){
   }
   map.setView(centre,zoom);
 }
-// An arrow pointing where you're headed, with a line to where you'll be in 30 s.
+// Moving, you're an arrow pointing where you're headed; stopped, a dot.
 function drawTrack(){
   const going=course!==null&&speed>MOVING;
   if(!going){
-    if(arrow){arrow.remove(); ahead.remove(); arrow=null}
+    if(arrow){arrow.remove(); arrow=null}
     me.setStyle({opacity:1,fillOpacity:1}); return;
   }
-  const r=course*Math.PI/180, metres=speed*30;
-  const end=[here.lat+Math.cos(r)*metres/111320, here.lng+Math.sin(r)*metres/(111320*Math.cos(here.lat*Math.PI/180))];
   if(!arrow){
-    ahead=L.polyline([here,end],{color:'#3b82f6',weight:4,opacity:.8,interactive:false}).addTo(map);
     arrow=L.marker(here,{interactive:false,keyboard:false,zIndexOffset:900,icon:L.divIcon({className:'arrow',iconSize:[34,34],iconAnchor:[17,17],
       html:'<svg viewBox="0 0 24 24"><path d="M12 2 20 21 12 17 4 21Z"/></svg>'})}).addTo(map);
   }
   me.setStyle({opacity:0,fillOpacity:0});
-  ahead.setLatLngs([here,end]); arrow.setLatLng(here);
+  arrow.setLatLng(here);
   arrow.getElement().firstElementChild.style.transform=`rotate(${course+mapTurn()}deg)`;
 }
 // Track up turns the map so the way you're heading is at the top. It stays
