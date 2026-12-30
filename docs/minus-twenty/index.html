@@ -102,7 +102,7 @@ section{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
 <form id="watchbox" hidden autocomplete="off">
 <div class="watchhead"><b>Watch for names</b><button type="button" id="watchclose">Close</button></div>
 <div class="watchadd"><input id="watchtext" maxlength="32" placeholder="Unit##%%" aria-label="Network name pattern" autocapitalize="off" autocorrect="off" spellcheck="false"><button>Add</button></div>
-<p class="ask">Alert off: the name still shows, without a beep.</p>
+<p class="ask">Alert off: matching networks don’t show up as alerts at all.</p>
 <p class="ask"><b>#</b> any number · <b>%</b> any letter · <b>*</b> any one character. The whole name must fit; capitals don’t matter.</p>
 <p class="ask" id="watchnote" hidden></p>
 <div id="watchlist"></div>
@@ -165,7 +165,7 @@ function wifiShow(result,name){ // the board's last join attempt, not a live lin
 let wifiText='';
 function line(text){
   let m; try{m=JSON.parse(text)}catch(e){return}
-  if(m.learned){taught=m.learned; if(m.watch){watchList=m.watch; showWatch()} showNets(); return}
+  if(m.learned){taught=m.learned; if(m.watch){watchList=m.watch; showWatch(); render()} showNets(); return}
   if(m.net){nets.set(m.net,{...m,heard:Date.now()-m.age*1000}); showNets(); return}
   if(m.status){
     if(m.version){canWatch=m.version>=13; showWatch()}
@@ -215,7 +215,7 @@ function render(){
   if(touching) return; // don't swap a button out from under a finger
   const now=Date.now();
   for(const [id,a] of alerts) if(now-a.heard>120000) alerts.delete(id); // still in the board's log
-  const list=[...alerts.values()].sort((a,b)=>!!a.muted-!!b.muted||(now-a.heard>30000)-(now-b.heard>30000)||b.tier-a.tier||b.rssi-a.rssi).slice(0,12);
+  const list=[...alerts.values()].filter(a=>!hiddenName(a)).sort((a,b)=>!!a.muted-!!b.muted||(now-a.heard>30000)-(now-b.heard>30000)||b.tier-a.tier||b.rssi-a.rssi).slice(0,12);
   $('empty').hidden=list.length>0; $('status').hidden=!list.length||$('status').textContent==='Connected.';
   const trendWord=(a,live)=>!live?'quiet':a.trend>0?'closer':a.trend<0?'fading':'steady';
   const mark=(a,live)=>!live?'':a.trend>0?'▲ ':a.trend<0?'▼ ':'▬ ';
@@ -368,6 +368,12 @@ function showPast(){
 function hideLogo(){$('alerts').classList.toggle('browsing',listing||showingPast||!$('watchbox').hidden)}
 // ---------- Name patterns you type in. The detector keeps them, so they work without the phone. ----------
 let watchList=[], canWatch=null;
+// A Wi-Fi name matching an "Alert off" pattern, and no "Alert on" one.
+function hiddenName(a){
+  if(a.type==='ble'||!a.ssid) return false;
+  const fits=watchList.filter(w=>new RegExp('^'+[...w.p].map(c=>c==='#'?'[0-9]':c==='%'?'[a-z]':c==='*'?'.':c.replace(/[.+?^${}()|[\]\\]/,'\\$&')).join('')+'$','i').test(a.ssid));
+  return fits.length>0&&!fits.some(w=>w.beep);
+}
 function showWatch(){
   const press=(text,command)=>{
     const b=el('button',text); b.type='button';
@@ -534,7 +540,7 @@ async function link(){
     try{await send(`time ${Math.floor(Date.now()/1000)}`); break}
     catch(e){if(tries>=10) throw e; await new Promise(r=>setTimeout(r,3000))}
   }
-  say('Connected.'); $('sync').disabled=false; $('watch').disabled=false; $('nearby').hidden=false;
+  say('Connected.'); send('nets').catch(()=>{}); $('sync').disabled=false; $('watch').disabled=false; $('nearby').hidden=false;
   try{await navigator.wakeLock.request('screen')}catch(e){}
 }
 $('connect').onclick=async()=>{
